@@ -1,0 +1,54 @@
+name: mizan
+
+services:
+  playground:
+    build: { context: .., dockerfile: docker/Dockerfile, target: playground }
+    ports: ["${MIZAN_PORT:-8090}:80"]
+
+  test:
+    image: golang:1.27-alpine
+    working_dir: /src
+    volumes: ["..:/src", "gocache:/root/.cache/go-build", "gomod:/go/pkg/mod"]
+    environment: { GOFLAGS: "-buildvcs=false" }
+    entrypoint: ["sh", "/src/docker/test.sh"]
+
+  corpus:
+    image: alpine:3
+    volumes: ["corpus:/corpus", ".:/scripts:ro"]
+    entrypoint: ["sh", "/scripts/corpus.sh"]
+
+  extract:
+    image: golang:1.27-alpine
+    working_dir: /src/internal/codec
+    volumes: ["..:/src", "corpus:/corpus", "gocache:/root/.cache/go-build", "gomod:/go/pkg/mod"]
+    environment: { GOFLAGS: "-buildvcs=false" }
+    entrypoint: ["go", "test", "-count=1", "-timeout=0", "-args", "extract", "-out", "/corpus/clean"]
+    command:
+      - /corpus/raw/arwiki-latest-pages-articles1.xml-p1p340838.bz2
+      - /corpus/raw/arwikinews-latest-pages-articles.xml.bz2
+      - /corpus/raw/arwikibooks-latest-pages-articles.xml.bz2
+      - /corpus/raw/arzwiki-latest-pages-articles.xml.bz2
+
+  train:
+    image: golang:1.27-alpine
+    working_dir: /src/internal/codec
+    volumes: ["..:/src", "corpus:/corpus", "gocache:/root/.cache/go-build", "gomod:/go/pkg/mod"]
+    environment: { GOFLAGS: "-buildvcs=false" }
+    entrypoint: ["sh", "-c", "go test -count=1 -timeout=0 -args train -corpus /corpus/clean -out tables.bin && go test -count=1 -timeout=0 -args eval -corpus /corpus/clean -tables tables.bin"]
+
+  bench:
+    build: { context: .., dockerfile: docker/Dockerfile, target: tools }
+    volumes: ["corpus:/corpus", "../docs:/results"]
+
+  pgo:
+    image: golang:1.27-alpine
+    working_dir: /src
+    volumes: ["..:/src", "corpus:/corpus", "gocache:/root/.cache/go-build", "gomod:/go/pkg/mod"]
+    environment: { GOFLAGS: "-buildvcs=false" }
+    entrypoint: ["sh", "/src/docker/pgo.sh"]
+
+volumes:
+  corpus:
+    name: mizan-corpus
+  gocache:
+  gomod:

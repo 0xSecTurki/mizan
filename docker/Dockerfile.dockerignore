@@ -1,0 +1,5 @@
+.git
+playground/node_modules
+playground/dist
+playground/public
+*.tsbuildinfo

@@ -1,0 +1,10 @@
+/mizan
+/mizan-bench
+/mizan-train
+*.test
+*.prof
+
+playground/node_modules/
+playground/dist/
+playground/public/
+*.tsbuildinfo
